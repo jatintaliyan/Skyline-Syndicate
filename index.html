@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+		<meta name="theme-color" content="#0b0f19">
+		<meta name="description" content="Play Skyline Syndicate in your browser.">
+		<title>Skyline Syndicate</title>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="Skyline Syndicate.icon.png">
+		<link rel="apple-touch-icon" href="Skyline Syndicate.apple-touch-icon.png">
+		<style>
+			:root {
+				--bg-top: #172033;
+				--bg-bottom: #060911;
+				--surface: rgba(16, 22, 36, 0.85);
+				--border: rgba(255, 255, 255, 0.11);
+				--text: #f1f5f9;
+				--muted: #94a3b8;
+				--accent: #38bdf8;
+				--accent-2: #818cf8;
+			}
+
+			* {
+				box-sizing: border-box;
+			}
+
+			html, body {
+				margin: 0;
+				padding: 0;
+				width: 100%;
+				height: 100%;
+				overflow: hidden;
+				background: radial-gradient(circle at 50% 15%, var(--bg-top) 0%, #0b101b 55%, var(--bg-bottom) 100%);
+				color: var(--text);
+				font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+				-webkit-tap-highlight-color: transparent;
+				user-select: none;
+			}
+
+			#app-shell {
+				width: 100%;
+				height: 100dvh;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				padding: 12px 16px 16px;
+				gap: 10px;
+			}
+
+			#topbar {
+				width: min(calc(100dvw - 32px), calc((100dvh - 76px) * 9 / 16));
+				min-width: 0;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				padding: 8px 12px;
+				background: var(--surface);
+				border: 1px solid var(--border);
+				border-radius: 12px;
+				backdrop-filter: blur(10px);
+			}
+
+			.brand {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				min-width: 0;
+			}
+
+			.brand img {
+				width: 22px;
+				height: 22px;
+				border-radius: 5px;
+				flex-shrink: 0;
+			}
+
+			.brand-title {
+				font-size: 0.9rem;
+				font-weight: 600;
+				letter-spacing: 0.01em;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+
+			.actions {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				flex-shrink: 0;
+			}
+
+			.btn {
+				appearance: none;
+				border: 1px solid var(--border);
+				background: rgba(255, 255, 255, 0.06);
+				color: var(--text);
+				font-size: 0.78rem;
+				font-weight: 500;
+				padding: 5px 10px;
+				border-radius: 8px;
+				cursor: pointer;
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				transition: background-color 0.15s ease, border-color 0.15s ease;
+			}
+
+			.btn:hover {
+				background: rgba(255, 255, 255, 0.13);
+				border-color: rgba(255, 255, 255, 0.25);
+			}
+
+			.btn:active {
+				transform: translateY(1px);
+			}
+
+			/* Strict 9:16 portrait stage on desktop/landscape */
+			#game-stage {
+				position: relative;
+				width: min(calc(100dvw - 32px), calc((100dvh - 76px) * 9 / 16));
+				height: min(calc(100dvh - 76px), calc((100dvw - 32px) * 16 / 9));
+				aspect-ratio: 9 / 16;
+				background: #000;
+				border-radius: 16px;
+				overflow: hidden;
+				border: 1px solid var(--border);
+				box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+			}
+
+			#canvas {
+				display: block;
+				width: 100%;
+				height: 100%;
+				margin: 0;
+				padding: 0;
+				border: 0;
+				touch-action: none;
+			}
+
+			#canvas:focus {
+				outline: none;
+			}
+
+			#status {
+				position: absolute;
+				inset: 0;
+				background: #141824;
+				display: flex;
+				flex-direction: column;
+				justify-content: flex-end;
+				align-items: center;
+				padding: 24px 20px 32px;
+				z-index: 2;
+			}
+
+			#status-splash {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+				pointer-events: none;
+			}
+
+			#status-splash.show-image--false {
+				display: none;
+			}
+
+			#status-card {
+				position: relative;
+				z-index: 1;
+				width: 100%;
+				max-width: 340px;
+				background: rgba(9, 13, 24, 0.84);
+				border: 1px solid rgba(255, 255, 255, 0.14);
+				border-radius: 12px;
+				padding: 14px 16px;
+				backdrop-filter: blur(8px);
+				display: none;
+			}
+
+			#status-label {
+				font-size: 0.82rem;
+				color: var(--muted);
+				margin-bottom: 8px;
+				display: flex;
+				justify-content: space-between;
+				gap: 8px;
+			}
+
+			#status-progress {
+				width: 100%;
+				height: 8px;
+				appearance: none;
+				border: none;
+				border-radius: 999px;
+				overflow: hidden;
+				background: rgba(255, 255, 255, 0.12);
+			}
+
+			#status-progress::-webkit-progress-bar {
+				background: rgba(255, 255, 255, 0.12);
+			}
+
+			#status-progress::-webkit-progress-value {
+				background: linear-gradient(90deg, var(--accent), var(--accent-2));
+				border-radius: 999px;
+			}
+
+			#status-progress::-moz-progress-bar {
+				background: linear-gradient(90deg, var(--accent), var(--accent-2));
+				border-radius: 999px;
+			}
+
+			#status-notice {
+				position: relative;
+				z-index: 1;
+				display: none;
+				width: 100%;
+				max-width: 380px;
+				background: rgba(91, 41, 52, 0.94);
+				border: 1px solid #c05a6e;
+				border-radius: 12px;
+				color: #f8fafc;
+				font-size: 0.9rem;
+				line-height: 1.45;
+				padding: 14px 16px;
+				text-align: center;
+			}
+
+			#fs-exit-btn {
+				display: none;
+				position: fixed;
+				top: 12px;
+				right: 12px;
+				z-index: 20;
+				opacity: 0.65;
+			}
+
+			#fs-exit-btn:hover {
+				opacity: 1;
+			}
+
+			/* Fullscreen keeps strict 9:16 portrait centered */
+			#app-shell:fullscreen,
+			#app-shell:-webkit-full-screen {
+				background: #000;
+				padding: 0;
+				gap: 0;
+			}
+
+			#app-shell:fullscreen #topbar,
+			#app-shell:-webkit-full-screen #topbar {
+				display: none;
+			}
+
+			#app-shell:fullscreen #game-stage,
+			#app-shell:-webkit-full-screen #game-stage {
+				width: min(100dvw, calc(100dvh * 9 / 16));
+				height: min(100dvh, calc(100dvw * 16 / 9));
+				border-radius: 0;
+				border: none;
+				box-shadow: none;
+			}
+
+			#app-shell:fullscreen #fs-exit-btn,
+			#app-shell:-webkit-full-screen #fs-exit-btn {
+				display: inline-flex;
+			}
+
+			/* Mobile portrait screens fill edge-to-edge naturally */
+			@media (max-aspect-ratio: 10/16) {
+				#app-shell {
+					padding: 0;
+					gap: 0;
+					background: #000;
+				}
+
+				#topbar {
+					display: none;
+				}
+
+				#game-stage {
+					width: 100dvw;
+					height: 100dvh;
+					aspect-ratio: auto;
+					border-radius: 0;
+					border: none;
+					box-shadow: none;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div id="app-shell">
+			<header id="topbar">
+				<div class="brand">
+					<img src="Skyline Syndicate.icon.png" alt="">
+					<span class="brand-title">Skyline Syndicate</span>
+				</div>
+				<div class="actions">
+					<button class="btn" id="btn-reload" type="button" title="Reload game">Reload</button>
+					<button class="btn" id="btn-fullscreen" type="button" title="Toggle fullscreen">Fullscreen</button>
+				</div>
+			</header>
+
+			<button class="btn" id="fs-exit-btn" type="button">Exit Fullscreen</button>
+
+			<main id="game-stage">
+				<canvas id="canvas" width="540" height="960">
+					Your browser does not support the canvas tag.
+				</canvas>
+
+				<noscript>
+					Your browser does not support JavaScript.
+				</noscript>
+
+				<div id="status">
+					<img id="status-splash" class="show-image--true" src="Skyline Syndicate.png" alt="Skyline Syndicate">
+					<div id="status-card">
+						<div id="status-label">
+							<span id="status-text">Loading game...</span>
+							<span id="status-percent">0%</span>
+						</div>
+						<progress id="status-progress" value="0" max="100"></progress>
+					</div>
+					<div id="status-notice"></div>
+				</div>
+			</main>
+		</div>
+
+		<script src="Skyline Syndicate.js"></script>
+		<script>
+			const GODOT_CONFIG = {
+				"args": [],
+				"canvasResizePolicy": 0,
+				"emscriptenPoolSize": 8,
+				"ensureCrossOriginIsolationHeaders": true,
+				"executable": "Skyline Syndicate",
+				"experimentalVK": false,
+				"fileSizes": {
+					"Skyline Syndicate.pck": 3205820,
+					"Skyline Syndicate.wasm": 37902138
+				},
+				"focusCanvas": true,
+				"gdextensionLibs": [],
+				"godotPoolSize": 4
+			};
+			const GODOT_THREADS_ENABLED = false;
+			const engine = new Engine(GODOT_CONFIG);
+
+			(function () {
+				const appShell = document.getElementById('app-shell');
+				const gameStage = document.getElementById('game-stage');
+				const canvas = document.getElementById('canvas');
+				const statusOverlay = document.getElementById('status');
+				const statusCard = document.getElementById('status-card');
+				const statusProgress = document.getElementById('status-progress');
+				const statusText = document.getElementById('status-text');
+				const statusPercent = document.getElementById('status-percent');
+				const statusNotice = document.getElementById('status-notice');
+				const btnFullscreen = document.getElementById('btn-fullscreen');
+				const fsExitBtn = document.getElementById('fs-exit-btn');
+				const btnReload = document.getElementById('btn-reload');
+
+				let initializing = true;
+				let statusMode = '';
+
+				function syncCanvasResolution() {
+					const rect = gameStage.getBoundingClientRect();
+					if (rect.width <= 0 || rect.height <= 0) {
+						return;
+					}
+					const dpr = Math.min(window.devicePixelRatio || 1, 2);
+					const targetWidth = Math.max(1, Math.round(rect.width * dpr));
+					const targetHeight = Math.max(1, Math.round(rect.height * dpr));
+					if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+						canvas.width = targetWidth;
+						canvas.height = targetHeight;
+					}
+				}
+
+				syncCanvasResolution();
+				if ('ResizeObserver' in window) {
+					const ro = new ResizeObserver(syncCanvasResolution);
+					ro.observe(gameStage);
+				} else {
+					window.addEventListener('resize', syncCanvasResolution);
+				}
+
+				function toggleFullscreen() {
+					if (document.fullscreenElement) {
+						document.exitFullscreen().catch(() => {});
+					} else if (appShell.requestFullscreen) {
+						appShell.requestFullscreen().catch(() => {});
+					}
+					canvas.focus();
+				}
+
+				btnFullscreen.addEventListener('click', toggleFullscreen);
+				fsExitBtn.addEventListener('click', toggleFullscreen);
+				btnReload.addEventListener('click', () => window.location.reload());
+
+				function setStatusMode(mode) {
+					if (statusMode === mode || !initializing) {
+						return;
+					}
+					if (mode === 'hidden') {
+						statusOverlay.remove();
+						initializing = false;
+						syncCanvasResolution();
+						return;
+					}
+					statusOverlay.style.visibility = 'visible';
+					statusCard.style.display = mode === 'progress' ? 'block' : 'none';
+					statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+					statusMode = mode;
+				}
+
+				function setStatusNotice(text) {
+					while (statusNotice.lastChild) {
+						statusNotice.removeChild(statusNotice.lastChild);
+					}
+					const lines = text.split('\n');
+					lines.forEach((line, idx) => {
+						statusNotice.appendChild(document.createTextNode(line));
+						if (idx < lines.length - 1) {
+							statusNotice.appendChild(document.createElement('br'));
+						}
+					});
+				}
+
+				function displayFailureNotice(err) {
+					console.error(err);
+					if (err instanceof Error) {
+						setStatusNotice(err.message);
+					} else if (typeof err === 'string') {
+						setStatusNotice(err);
+					} else {
+						setStatusNotice('An unknown error occurred.');
+					}
+					setStatusMode('notice');
+					initializing = false;
+				}
+
+				if (window.location.protocol === 'file:') {
+					displayFailureNotice(
+						'This game must be served over HTTP/HTTPS (not opened directly via file://).\n' +
+						'Run play.bat or "python serve.py" in this folder, then open http://localhost:8080/'
+					);
+					return;
+				}
+
+				const missing = Engine.getMissingFeatures({
+					threads: GODOT_THREADS_ENABLED,
+				});
+
+				if (missing.length !== 0) {
+					const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+					displayFailureNotice(missingMsg + missing.join('\n'));
+				} else {
+					setStatusMode('progress');
+					engine.startGame({
+						'onProgress': function (current, total) {
+							if (current > 0 && total > 0) {
+								const pct = Math.min(100, Math.round((current / total) * 100));
+								const curMB = (current / (1024 * 1024)).toFixed(1);
+								const totMB = (total / (1024 * 1024)).toFixed(1);
+								statusProgress.value = current;
+								statusProgress.max = total;
+								statusPercent.textContent = pct + '%';
+								statusText.textContent = 'Loading (' + curMB + ' / ' + totMB + ' MB)';
+							} else {
+								statusProgress.removeAttribute('value');
+								statusProgress.removeAttribute('max');
+								statusPercent.textContent = '';
+								statusText.textContent = 'Initializing engine...';
+							}
+						},
+					}).then(() => {
+						setStatusMode('hidden');
+					}, displayFailureNotice);
+				}
+			}());
+		</script>
+	</body>
+</html>
