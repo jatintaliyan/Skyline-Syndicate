@@ -231,16 +231,19 @@
 				text-align: center;
 			}
 
-			#fs-exit-btn {
+			#fs-exit-btn,
+			#mobile-fs-btn {
 				display: none;
 				position: fixed;
 				top: 12px;
 				right: 12px;
 				z-index: 20;
-				opacity: 0.65;
+				opacity: 0.72;
+				backdrop-filter: blur(8px);
 			}
 
-			#fs-exit-btn:hover {
+			#fs-exit-btn:hover,
+			#mobile-fs-btn:hover {
 				opacity: 1;
 			}
 
@@ -283,6 +286,15 @@
 					display: none;
 				}
 
+				#mobile-fs-btn {
+					display: inline-flex;
+				}
+
+				#app-shell:fullscreen #mobile-fs-btn,
+				#app-shell:-webkit-full-screen #mobile-fs-btn {
+					display: none;
+				}
+
 				#game-stage {
 					width: 100dvw;
 					height: 100dvh;
@@ -307,6 +319,7 @@
 				</div>
 			</header>
 
+			<button class="btn" id="mobile-fs-btn" type="button" title="Fullscreen">Fullscreen</button>
 			<button class="btn" id="fs-exit-btn" type="button">Exit Fullscreen</button>
 
 			<main id="game-stage">
@@ -363,6 +376,7 @@
 				const statusPercent = document.getElementById('status-percent');
 				const statusNotice = document.getElementById('status-notice');
 				const btnFullscreen = document.getElementById('btn-fullscreen');
+				const mobileFsBtn = document.getElementById('mobile-fs-btn');
 				const fsExitBtn = document.getElementById('fs-exit-btn');
 				const btnReload = document.getElementById('btn-reload');
 
@@ -392,17 +406,44 @@
 				}
 
 				function toggleFullscreen() {
-					if (document.fullscreenElement) {
-						document.exitFullscreen().catch(() => {});
-					} else if (appShell.requestFullscreen) {
-						appShell.requestFullscreen().catch(() => {});
+					const fsElem = document.fullscreenElement || document.webkitFullscreenElement;
+					if (fsElem) {
+						const exit = document.exitFullscreen || document.webkitExitFullscreen;
+						if (exit) {
+							Promise.resolve(exit.call(document)).catch(() => {});
+						}
+					} else {
+						const req = appShell.requestFullscreen || appShell.webkitRequestFullscreen;
+						if (req) {
+							Promise.resolve(req.call(appShell)).catch(() => {});
+						}
 					}
 					canvas.focus();
 				}
 
 				btnFullscreen.addEventListener('click', toggleFullscreen);
+				mobileFsBtn.addEventListener('click', toggleFullscreen);
 				fsExitBtn.addEventListener('click', toggleFullscreen);
 				btnReload.addEventListener('click', () => window.location.reload());
+
+				if (navigator.storage && navigator.storage.persist) {
+					navigator.storage.persist().catch(() => {});
+				}
+
+				function flushPersistentStorage() {
+					try {
+						if (window.FS && typeof window.FS.syncfs === 'function') {
+							window.FS.syncfs(false, () => {});
+						}
+					} catch (_) {}
+				}
+
+				document.addEventListener('visibilitychange', () => {
+					if (document.visibilityState === 'hidden') {
+						flushPersistentStorage();
+					}
+				});
+				window.addEventListener('pagehide', flushPersistentStorage);
 
 				function setStatusMode(mode) {
 					if (statusMode === mode || !initializing) {
